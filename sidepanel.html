@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Yuyutsu</title>
+    <link rel="stylesheet" href="sidepanel.css">
+    <link rel="stylesheet" href="signature.css">
+    <link rel="stylesheet" href="ui-polish.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="app-header">
+        <nav class="header-actions" aria-label="Yuyutsu controls">
+          <button class="header-button" id="feedback-button" type="button" data-view="feedback" aria-label="Open response feedback" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/></svg>
+            <span>Feedback</span>
+          </button>
+          <button class="icon-button" type="button" data-view="settings" aria-label="Open settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M14 5v4M4 17h2M10 17h10M6 15v4M4 12h4M12 12h8M8 10v4"/></svg>
+          </button>
+          <button class="icon-button" id="minimize-button" type="button" aria-label="Minimize Yuyutsu" title="Minimize">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+          </button>
+        </nav>
+      </header>
+
+      <div class="model-status" id="model-status" role="status" aria-live="polite" hidden>
+        <span id="model-status-text"></span>
+        <div class="progress-track" id="model-progress" hidden>
+          <span id="model-progress-bar"></span>
+        </div>
+      </div>
+
+      <main>
+        <section class="view" id="main-view" data-screen="main">
+          <div class="empty-state" id="empty-state">
+            <span class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>
+            </span>
+            <h1 id="empty-title">Open an email in Gmail</h1>
+            <p id="empty-description">Yuyutsu will use the email you select in the active Gmail tab.</p>
+            <button class="primary-button empty-action-button" id="resume-email-button" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 8a7 7 0 0 1 11.8-2L20 8M4 16l2.1 2a7 7 0 0 0 11.8-2"/></svg>
+              Use current email
+            </button>
+          </div>
+
+          <div class="email-workspace" id="email-workspace" hidden>
+            <section class="email-context" aria-labelledby="email-subject">
+              <span class="email-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 7l8 6 8-6"/></svg>
+              </span>
+              <span class="email-copy">
+                <h1 id="email-subject"></h1>
+                <span id="email-sender"></span>
+              </span>
+              <button class="text-button cancel-context-button" id="cancel-button" type="button" title="Forget this email">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>
+                <span>Cancel</span>
+              </button>
+            </section>
+
+            <div class="context-scope">
+              <label class="scope-row" id="message-picker-row">
+                <span>Reply to</span>
+                <select id="message-picker-select" aria-label="Email to answer"></select>
+              </label>
+              <div class="selected-email-card" id="selected-email-card" aria-live="polite">
+                <span id="selected-email-position"></span>
+                <strong id="selected-email-sender"></strong>
+                <p id="selected-email-preview"></p>
+              </div>
+              <label class="scope-row">
+                <span>Include</span>
+                <select id="context-mode-select" aria-describedby="context-mode-hint">
+                  <option value="selected">This email only</option>
+                  <option value="conversation">Opened emails (up to 5)</option>
+                </select>
+              </label>
+              <small id="context-mode-hint">Only the selected email will be used.</small>
+            </div>
+
+            <section class="reply-style-card" aria-labelledby="reply-style-heading">
+              <div class="reply-style-heading">
+                <span>
+                  <strong id="reply-style-heading">Reply style</strong>
+                  <small>Saved for future replies</small>
+                </span>
+              </div>
+
+              <fieldset class="style-control">
+                <legend>Relationship</legend>
+                <div class="segmented-rail" role="group" aria-label="Relationship">
+                  <button class="style-option" type="button" data-style-key="relationship" data-style-value="Colleague" aria-pressed="false">Colleague</button>
+                  <button class="style-option" type="button" data-style-key="relationship" data-style-value="Recruiter" aria-pressed="false">Recruiter</button>
+                  <button class="style-option" type="button" data-style-key="relationship" data-style-value="Client" aria-pressed="false">Client</button>
+                  <button class="style-option" type="button" data-style-key="relationship" data-style-value="Professor" aria-pressed="false">Professor</button>
+                  <button class="style-option" type="button" data-style-key="relationship" data-style-value="Friend" aria-pressed="false">Friend</button>
+                </div>
+              </fieldset>
+
+              <fieldset class="style-control">
+                <legend>Tone</legend>
+                <div class="segmented-rail" role="group" aria-label="Tone">
+                  <button class="style-option" type="button" data-style-key="tone" data-style-value="Friendly" aria-pressed="false">Friendly</button>
+                  <button class="style-option" type="button" data-style-key="tone" data-style-value="Professional" aria-pressed="false">Professional</button>
+                  <button class="style-option" type="button" data-style-key="tone" data-style-value="Warm" aria-pressed="false">Warm</button>
+                  <button class="style-option" type="button" data-style-key="tone" data-style-value="Direct" aria-pressed="false">Direct</button>
+                  <button class="style-option" type="button" data-style-key="tone" data-style-value="Firm" aria-pressed="false">Firm</button>
+                </div>
+              </fieldset>
+
+              <fieldset class="style-control">
+                <legend>Length</legend>
+                <div class="segmented-rail three-options" role="group" aria-label="Length">
+                  <button class="style-option" type="button" data-style-key="length" data-style-value="Short" aria-pressed="false">Short</button>
+                  <button class="style-option" type="button" data-style-key="length" data-style-value="Normal" aria-pressed="false">Normal</button>
+                  <button class="style-option" type="button" data-style-key="length" data-style-value="Detailed" aria-pressed="false">Detailed</button>
+                </div>
+              </fieldset>
+            </section>
+
+            <button class="primary-button generate-button" id="generate-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2zM6 14l.8 2.2L9 17l-2.2.8L6 20l-.8-2.2L3 17l2.2-.8zM18 14l.7 1.8 1.8.7-1.8.7L18 19l-.7-1.8-1.8-.7 1.8-.7z"/></svg>
+              <span id="generate-label">Reply like me</span>
+            </button>
+
+            <section class="reply-section" id="reply-section" aria-labelledby="reply-heading" hidden>
+              <div class="section-heading">
+                <span>
+                  <strong id="reply-heading">Suggested reply</strong>
+                  <small>Ready to copy</small>
+                </span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              </div>
+
+              <div class="reply-output" id="reply-output" role="textbox" aria-readonly="true"></div>
+
+              <div class="reply-actions">
+                <span class="button-row">
+                  <button class="primary-button compact-button" id="copy-button" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h11v11H8zM5 16H4V5h11v1"/></svg>
+                    Copy
+                  </button>
+                  <button class="secondary-button compact-button" id="regenerate-button" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6.1 8a7 7 0 0 1 11.8-2L20 8M4 16l2.1 2a7 7 0 0 0 11.8-2"/></svg>
+                    Regenerate
+                  </button>
+                </span>
+                <small id="reply-action-status" aria-live="polite"></small>
+              </div>
+            </section>
+
+            <p class="inline-error" id="generation-error" role="alert" hidden></p>
+          </div>
+        </section>
+
+        <section class="view" id="settings-view" data-screen="settings" hidden>
+          <div class="view-title">
+            <button class="icon-button back-button" type="button" data-view="main" aria-label="Back to reply">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span>
+              <h1>Personalization</h1>
+              <p>Writing profile and email signature</p>
+            </span>
+          </div>
+
+          <form id="settings-form">
+            <section class="signature-settings" aria-labelledby="signature-heading">
+              <div class="profile-heading signature-heading-row">
+                <span>
+                  <strong id="signature-heading">Email signature</strong>
+                  <small>Optional. Leave this off if Gmail already adds your signature.</small>
+                </span>
+                <label class="toggle-row">
+                  <input id="signature-enabled" type="checkbox">
+                  <span class="toggle-track" aria-hidden="true"><span></span></span>
+                  <span>Include in copied reply</span>
+                </label>
+              </div>
+
+              <div class="signature-card">
+                <label>
+                  <span>Signature</span>
+                  <textarea id="signature-content" rows="5" maxlength="2000" placeholder="Best,&#10;Yaswanth"></textarea>
+                </label>
+
+                <div class="signature-preview-card">
+                  <small>Preview</small>
+                  <div id="signature-preview">Your signature preview will appear here.</div>
+                </div>
+              </div>
+            </section>
+
+            <div class="settings-divider"></div>
+
+            <div class="profile-heading">
+              <span>
+                <strong>Your writing profile</strong>
+                <small>Yuyutsu turns your own emails into an editable guide to how you naturally write.</small>
+              </span>
+            </div>
+
+            <label>
+              <span>Writing samples</span>
+              <textarea id="writing-samples" rows="8" placeholder="Paste 3–5 complete emails that you wrote. Include different situations such as a follow-up, project update, request, or meeting reply."></textarea>
+              <small class="field-help">Use only your outgoing emails. Keep greetings and endings, but remove sensitive details and your automatic signature block.</small>
+            </label>
+
+            <button class="secondary-button full-button" id="build-profile-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2zM6 14l.8 2.2L9 17l-2.2.8L6 20l-.8-2.2L3 17l2.2-.8z"/></svg>
+              Analyze my writing
+            </button>
+
+            <label>
+              <span>Your editable writing guide</span>
+              <textarea id="style-profile" rows="8" placeholder="Your writing patterns will appear here as a short, editable guide."></textarea>
+              <small class="field-help">This is a summary, not a newly trained AI model. You can edit any point before saving.</small>
+            </label>
+
+            <p class="inline-error" id="profile-error" role="alert" hidden></p>
+
+            <button class="primary-button full-button" type="submit">Save profile & signature</button>
+            <button class="text-button danger-button" id="clear-data-button" type="button">Delete all saved Yuyutsu data</button>
+          </form>
+        </section>
+
+        <section class="view" id="feedback-view" data-screen="feedback" hidden>
+          <div class="view-title">
+            <button class="icon-button back-button" type="button" data-view="main" aria-label="Back to reply">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <span>
+              <h1>Response feedback</h1>
+              <p id="feedback-subject"></p>
+            </span>
+          </div>
+
+          <form id="feedback-form">
+            <fieldset>
+              <legend>Rate the latest reply</legend>
+              <div class="rating-grid">
+                <button type="button" class="rating-button" data-rating="1" aria-pressed="false">1</button>
+                <button type="button" class="rating-button" data-rating="2" aria-pressed="false">2</button>
+                <button type="button" class="rating-button" data-rating="3" aria-pressed="false">3</button>
+                <button type="button" class="rating-button" data-rating="4" aria-pressed="false">4</button>
+                <button type="button" class="rating-button" data-rating="5" aria-pressed="false">5</button>
+              </div>
+              <div class="rating-labels">
+                <small>Needs work</small>
+                <small>Exactly like me</small>
+              </div>
+            </fieldset>
+
+            <label>
+              <span>Optional note</span>
+              <textarea id="feedback-note" rows="5" placeholder="For example: make it shorter or less formal"></textarea>
+            </label>
+
+            <p class="inline-error" id="feedback-error" role="alert" hidden></p>
+            <button class="primary-button full-button" type="submit">Save feedback</button>
+          </form>
+        </section>
+      </main>
+
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>
