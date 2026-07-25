@@ -1,8 +1,12 @@
 # Yuyutsu Privacy Policy
 
-**Effective date:** July 23, 2026
+**Effective date:** July 25, 2026
 
 Yuyutsu is designed to process email text locally on the user's device. Yuyutsu does not operate a backend server and does not send email content to the developer or to an external AI service.
+
+## Notice and consent
+
+On first use, Yuyutsu displays a privacy notice explaining the Gmail information it accesses, why it is needed, where it is processed, and what is stored. Yuyutsu does not read or process Gmail content until the user selects **Agree & continue**. Deleting all Yuyutsu data also deletes this privacy choice, so the notice appears again before Gmail content is accessed.
 
 ## Information Yuyutsu accesses
 
@@ -30,6 +34,8 @@ Temporary generated drafts and their ratings can be stored in Chrome session sto
 
 Yuyutsu does not persist the incoming Gmail message body.
 
+The currently selected Gmail conversation identifier may be kept temporarily in Chrome session storage solely to keep a draft attached to the correct Gmail tab and selected email. It is removed when the browser session ends or when the user deletes Yuyutsu data.
+
 ## On-device processing
 
 Reply generation and writing-profile analysis use Chrome's built-in language model. Chrome manages the model installation. Yuyutsu does not transmit the prompt or generated response to the developer or an external AI provider.
@@ -44,6 +50,8 @@ Yuyutsu does not:
 - Use analytics or tracking SDKs
 - Allow the developer or another person to read user emails
 - Use user data to train a shared model
+
+Yuyutsu's use of information obtained from Gmail and Chrome APIs adheres to the [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/limited-use/), including the Limited Use requirements. Yuyutsu uses this information only for its disclosed email-drafting purpose, does not transfer it except where legally required, does not use it for advertising, and does not allow human access to it.
 
 ## Permissions
 

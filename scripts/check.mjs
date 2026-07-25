@@ -10,6 +10,7 @@ const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 const requiredFiles = [
   "manifest.json",
   "background.js",
+  "gmail-context.js",
   "gmail-content.js",
   "sidepanel.html",
   "sidepanel.css",
@@ -25,11 +26,24 @@ const requiredFiles = [
 
 const javascriptFiles = [
   "background.js",
+  "gmail-context.js",
   "gmail-content.js",
   "sidepanel.js",
   "prompt-engine.js",
   "storage.js",
   "context-scope.js",
+];
+
+const publicationPngs = [
+  ["store-assets/promo-small-440x280.png", 440, 280],
+  ["store-assets/screenshot-gmail-reply-1280x800.png", 1280, 800],
+];
+
+const publicationDocuments = [
+  "PRIVACY.md",
+  "STORE_LISTING.md",
+  "RELEASE_CHECKLIST.md",
+  "TESTING.md",
 ];
 
 const errors = [];
@@ -43,6 +57,13 @@ if (manifest.version !== pkg.version) {
 const contentSecurityPolicy = manifest.content_security_policy?.extension_pages || "";
 if (!/script-src 'self'/.test(contentSecurityPolicy)) {
   errors.push("content_security_policy.extension_pages must pin script-src to 'self'");
+}
+
+const gmailScripts = manifest.content_scripts?.find((entry) => (
+  entry.matches?.includes("https://mail.google.com/*")
+))?.js || [];
+if (gmailScripts.join(",") !== "gmail-context.js,gmail-content.js") {
+  errors.push("Gmail content scripts must load gmail-context.js before gmail-content.js");
 }
 
 const allowedPermissions = new Set(["sidePanel", "storage"]);
@@ -59,6 +80,28 @@ for (const file of requiredFiles) {
   }
 }
 
+for (const [file, expectedWidth, expectedHeight] of publicationPngs) {
+  try {
+    const png = readFileSync(resolve(root, file));
+    const isPng = png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+    const width = isPng ? png.readUInt32BE(16) : 0;
+    const height = isPng ? png.readUInt32BE(20) : 0;
+    if (width !== expectedWidth || height !== expectedHeight) {
+      errors.push(`${file}: expected ${expectedWidth}x${expectedHeight}, found ${width}x${height}`);
+    }
+  } catch {
+    errors.push(`Missing publication asset: ${file}`);
+  }
+}
+
+for (const file of publicationDocuments) {
+  try {
+    if (statSync(resolve(root, file)).size === 0) errors.push(`Empty publication document: ${file}`);
+  } catch {
+    errors.push(`Missing publication document: ${file}`);
+  }
+}
+
 for (const file of javascriptFiles) {
   const result = spawnSync(process.execPath, ["--check", resolve(root, file)], { encoding: "utf8" });
   if (result.status !== 0) errors.push(`${file}: ${result.stderr.trim()}`);
@@ -68,6 +111,23 @@ for (const file of javascriptFiles) {
   for (const token of forbidden) {
     if (source.includes(token)) errors.push(`${file}: external network primitive found: ${token}`);
   }
+}
+
+const gmailSource = readFileSync(resolve(root, "gmail-content.js"), "utf8");
+if (!gmailSource.includes("if (!await hasPrivacyConsent()) return;")) {
+  errors.push("gmail-content.js must gate automatic context publication on privacy consent");
+}
+
+const storageSource = readFileSync(resolve(root, "storage.js"), "utf8");
+const storageConsentVersion = storageSource.match(/PRIVACY_CONSENT_VERSION\s*=\s*"([^"]+)"/)?.[1];
+const gmailConsentVersion = gmailSource.match(/PRIVACY_CONSENT_VERSION\s*=\s*"([^"]+)"/)?.[1];
+if (!storageConsentVersion || storageConsentVersion !== gmailConsentVersion) {
+  errors.push("Privacy consent versions must match in storage.js and gmail-content.js");
+}
+
+const privacyPolicy = readFileSync(resolve(root, "PRIVACY.md"), "utf8");
+if (!/Limited Use requirements/i.test(privacyPolicy)) {
+  errors.push("PRIVACY.md must include the Chrome Web Store Limited Use disclosure");
 }
 
 if (errors.length) {

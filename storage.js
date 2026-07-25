@@ -11,8 +11,16 @@ export const DEFAULT_SIGNATURE = Object.freeze({
   content: "",
 });
 
+export const PRIVACY_CONSENT_KEY = "yuyutsuPrivacyConsent";
+export const PRIVACY_CONSENT_VERSION = "2026-08-01";
+
 const PROFILE_KEY = "yuyutsuProfile";
 const TAB_STATE_PREFIX = "yuyutsuTab:";
+const SETTING_VALUES = Object.freeze({
+  relationship: new Set(["Colleague", "Recruiter", "Client", "Professor", "Friend"]),
+  tone: new Set(["Friendly", "Professional", "Warm", "Direct", "Firm"]),
+  length: new Set(["Short", "Normal", "Detailed"]),
+});
 
 function createDefaultProfile() {
   return {
@@ -33,6 +41,27 @@ function normalizeSignature(signature = {}) {
   };
 }
 
+export function normalizeSettings(settings = {}) {
+  return Object.fromEntries(Object.entries(DEFAULT_SETTINGS).map(([key, fallback]) => [
+    key,
+    SETTING_VALUES[key].has(settings[key]) ? settings[key] : fallback,
+  ]));
+}
+
+export async function hasPrivacyConsent() {
+  const result = await chrome.storage.local.get(PRIVACY_CONSENT_KEY);
+  return result[PRIVACY_CONSENT_KEY]?.version === PRIVACY_CONSENT_VERSION;
+}
+
+export async function savePrivacyConsent() {
+  await chrome.storage.local.set({
+    [PRIVACY_CONSENT_KEY]: {
+      version: PRIVACY_CONSENT_VERSION,
+      acceptedAt: Date.now(),
+    },
+  });
+}
+
 export async function getProfile() {
   const result = await chrome.storage.local.get(PROFILE_KEY);
   const stored = result[PROFILE_KEY] || {};
@@ -41,10 +70,7 @@ export async function getProfile() {
   const profile = {
     ...defaults,
     ...stored,
-    settings: {
-      ...defaults.settings,
-      ...(stored.settings || {}),
-    },
+    settings: normalizeSettings(stored.settings),
     signature: normalizeSignature(stored.signature),
     preferredExamples: Array.isArray(stored.preferredExamples) ? stored.preferredExamples : [],
     avoidanceNotes: Array.isArray(stored.avoidanceNotes) ? stored.avoidanceNotes : [],
@@ -61,10 +87,7 @@ export async function saveProfile(profile) {
   const normalized = {
     ...createDefaultProfile(),
     ...profile,
-    settings: {
-      ...DEFAULT_SETTINGS,
-      ...(profile.settings || {}),
-    },
+    settings: normalizeSettings(profile.settings),
     signature: normalizeSignature(profile.signature),
     preferredExamples: (profile.preferredExamples || []).slice(-8),
     avoidanceNotes: (profile.avoidanceNotes || []).slice(-12),
@@ -122,7 +145,7 @@ export async function clearTabState(tabId) {
 
 export async function clearAllLocalData() {
   await Promise.all([
-    chrome.storage.local.remove(PROFILE_KEY),
+    chrome.storage.local.remove([PROFILE_KEY, PRIVACY_CONSENT_KEY]),
     chrome.storage.session.clear(),
   ]);
 }

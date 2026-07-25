@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="440" height="280" viewBox="0 0 440 280">
+  <defs>
+    <linearGradient id="bg" x1="20" y1="15" x2="415" y2="270" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EEEAFE"/>
+      <stop offset="0.48" stop-color="#F9F8FF"/>
+      <stop offset="1" stop-color="#E5FAF6"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="154" y1="68" x2="286" y2="212" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7567F3"/>
+      <stop offset="0.55" stop-color="#6254DF"/>
+      <stop offset="1" stop-color="#20AE9D"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#312B70" flood-opacity="0.20"/>
+    </filter>
+  </defs>
+  <rect width="440" height="280" rx="24" fill="url(#bg)"/>
+  <circle cx="48" cy="44" r="76" fill="#7B6EF3" opacity="0.07"/>
+  <circle cx="403" cy="252" r="108" fill="#1DA896" opacity="0.08"/>
+
+  <g opacity="0.82">
+    <rect x="34" y="71" width="126" height="138" rx="18" fill="#FFFFFF" stroke="#E1DDF7"/>
+    <rect x="52" y="93" width="56" height="8" rx="4" fill="#6C5CE7" opacity="0.68"/>
+    <rect x="52" y="112" width="88" height="6" rx="3" fill="#C8C5D8"/>
+    <rect x="52" y="129" width="74" height="6" rx="3" fill="#DAD8E4"/>
+    <rect x="52" y="160" width="90" height="7" rx="3.5" fill="#C8C5D8"/>
+    <rect x="52" y="178" width="64" height="7" rx="3.5" fill="#DAD8E4"/>
+  </g>
+
+  <g opacity="0.82">
+    <rect x="280" y="71" width="126" height="138" rx="18" fill="#FFFFFF" stroke="#D6EFEA"/>
+    <path d="M304 101h78v52h-78z" fill="#F1F0FC" stroke="#6C5CE7" stroke-width="3"/>
+    <path d="m305 103 38 29 38-29" fill="none" stroke="#6C5CE7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="304" y="171" width="78" height="17" rx="8.5" fill="#1DA896" opacity="0.82"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="150" y="65" width="140" height="150" rx="42" fill="url(#brand)"/>
+    <path d="m184 109 36 38 36-38" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M220 147v35" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round"/>
+    <path d="m262 86 4.5 13.5L280 104l-13.5 4.5L262 122l-4.5-13.5L244 104l13.5-4.5z" fill="#FFFFFF" opacity="0.95"/>
+  </g>
+
+  <path d="M163 139h-25" stroke="#8B82D5" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
+  <path d="M302 139h-25" stroke="#49B9AB" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 9"/>
+</svg>

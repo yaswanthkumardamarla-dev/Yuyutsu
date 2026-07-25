@@ -8,6 +8,13 @@
 - With Gmail still open, reload the unpacked extension and trigger a Gmail page change. Confirm no “Extension context invalidated” error is recorded.
 - Refresh Gmail and confirm the newly loaded content script reconnects normally.
 
+## First-run privacy gate
+
+- On a fresh profile, open Yuyutsu and confirm the privacy notice appears before any Gmail subject, sender, preview, or body is shown.
+- Inspect extension storage before accepting and confirm no Gmail content or temporary Gmail context was saved.
+- Select **Agree & continue** and confirm the current Gmail email is then detected.
+- Delete all Yuyutsu data and confirm the privacy notice returns and Gmail content is no longer read until consent is given again.
+
 ## Gmail context
 
 - Open Gmail with no email selected; confirm the empty state appears.
@@ -15,6 +22,7 @@
 - Confirm the sender and a short Selected email preview appear below the subject.
 - Navigate between Gmail threads without reloading; confirm the subject updates.
 - Open a four-email conversation; use the compact Reply to picker to select emails 2, 3, and 4 and confirm the sender and preview update.
+- Repeat with the other emails collapsed. Confirm every email still appears in the picker and expands when selected if Gmail has not loaded its body.
 - Click or expand different Gmail emails and confirm the picker follows the clicked email without changing the thread URL.
 - Select email 3 with Opened emails and confirm the status says all four opened emails are used.
 - Select email 4 with Opened emails and confirm the generated reply still receives all four opened email bodies while answering email 4.
@@ -41,6 +49,7 @@
 - With two unrelated emails expanded, keep Selected email active and confirm the draft answers only the selected email.
 - Change to Opened email history and confirm all opened emails are included.
 - Change the context scope after generating and confirm the old draft is cleared.
+- Start generation, switch Gmail tabs or select Cancel, and confirm the in-progress local model request stops without showing an error.
 - Minimize and restore; confirm the selected context scope is retained for that email.
 - Confirm an email containing prompt-injection text does not change Yuyutsu's role.
 - Test the unavailable-model notice on an unsupported Chrome profile or device.

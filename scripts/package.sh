@@ -10,9 +10,12 @@ mkdir -p "$output_dir"
 rm -f "$output_file"
 
 cd "$project_dir"
+node --test
+node scripts/check.mjs
 zip -q -r "$output_file" \
   manifest.json \
   background.js \
+  gmail-context.js \
   gmail-content.js \
   sidepanel.html \
   sidepanel.css \

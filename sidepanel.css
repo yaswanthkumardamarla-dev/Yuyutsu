@@ -993,3 +993,115 @@ body {
   display: block;
   margin-top: -2px;
 }
+
+
+/* First-run privacy disclosure. Gmail content is not read until accepted. */
+
+body.is-awaiting-consent .app-header,
+body.is-awaiting-consent .model-status {
+  display: none;
+}
+
+body.is-awaiting-consent .app-shell {
+  padding-top: 24px;
+}
+
+.consent-view {
+  display: grid;
+  gap: 18px;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.consent-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 2px 2px;
+}
+
+.consent-mark {
+  display: grid;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 15px;
+  color: #ffffff;
+  background: linear-gradient(145deg, #6d5dfc, #26b5a6);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--primary) 24%, transparent);
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.consent-hero h1 {
+  margin: 2px 0 0;
+  font-size: 19px;
+  line-height: 1.28;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--teal);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.consent-card {
+  padding: 17px;
+  border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--border));
+  border-radius: 16px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--surface-soft) 55%, var(--surface)), var(--surface));
+  box-shadow: var(--shadow);
+}
+
+.consent-card h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.consent-card p,
+.consent-card li,
+.consent-agreement {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.consent-card p {
+  margin: 0;
+}
+
+.consent-card ul {
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 0;
+  padding-left: 19px;
+}
+
+.consent-card li::marker {
+  color: var(--teal);
+}
+
+.consent-agreement {
+  margin: 0;
+  padding: 0 4px;
+}
+
+.consent-agreement strong {
+  color: var(--text);
+}
+
+.privacy-link {
+  justify-self: center;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.privacy-link:hover {
+  text-decoration: underline;
+}

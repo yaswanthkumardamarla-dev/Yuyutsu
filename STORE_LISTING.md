@@ -14,6 +14,8 @@ Yuyutsu helps you reply to Gmail emails in your own writing style without connec
 
 Open an email, click Yuyutsu, and generate a personalized reply beside Gmail. Copy the result when it is ready or regenerate another version. You always review the response and send it yourself.
 
+Before accessing Gmail content, Yuyutsu shows a clear first-run notice and waits for your agreement. It reads only the subject, sender, and opened email text needed for the reply feature.
+
 ### Write in your voice
 
 Paste a few examples of emails you wrote and Yuyutsu creates an editable style profile. Quick relationship, tone, and length controls on the reply screen—plus selected-email or opened-email context, one optional signature, and response feedback—help future drafts better match how you communicate.
@@ -58,12 +60,23 @@ Reads the subject, sender, and visible conversation from the Gmail email the use
 
 Yuyutsu handles website content and personal communications solely to provide its user-facing email-drafting feature. Data is processed locally, is not sold or used for advertising, and is not transferred to the developer or third parties.
 
+## Privacy practices dashboard answers
+
+- Data types handled: Personally identifiable information, Personal communications, Website content, and User-generated content.
+- Data use: App functionality only.
+- Data sale or transfer: No.
+- Advertising, creditworthiness, or lending use: No.
+- Human access to user data: No.
+- Remote code: No. All executable code is included in the extension package.
+- Limited Use certification: Certify all statements.
+- Privacy policy URL: `https://github.com/yaswanthkumardamarla-dev/Yuyutsu/blob/main/PRIVACY.md`
+
 ## Required publication assets
 
 - 128×128 extension icon — included
-- At least one 1280×800 or 640×400 screenshot — capture after final visual testing
-- 440×280 small promotional tile — create after the UI is finalized
-- Public privacy-policy URL — host `PRIVACY.md` as a webpage
-- Verified support email — add to the privacy policy and developer dashboard
+- 1280×800 screenshot — `store-assets/screenshot-gmail-reply-1280x800.png`
+- 440×280 small promotional tile — `store-assets/promo-small-440x280.png`
+- Public privacy-policy URL — use the public GitHub policy link above
+- Verified support email — select the verified address in the developer dashboard (account action required)
 - Store category — Productivity
 - Language — English

@@ -3,7 +3,9 @@ import {
   clearTabState,
   getProfile,
   getTabState,
+  hasPrivacyConsent,
   recordFeedback,
+  savePrivacyConsent,
   saveProfile,
   saveTabState,
 } from "./storage.js";
@@ -25,6 +27,7 @@ const elements = {
   emptyState: document.querySelector("#empty-state"),
   emptyTitle: document.querySelector("#empty-title"),
   emptyDescription: document.querySelector("#empty-description"),
+  consentButton: document.querySelector("#consent-button"),
   resumeEmailButton: document.querySelector("#resume-email-button"),
   emailWorkspace: document.querySelector("#email-workspace"),
   emailSubject: document.querySelector("#email-subject"),
@@ -82,9 +85,12 @@ const state = {
   rating: null,
   feedbackNote: "",
   profile: null,
+  privacyConsented: false,
   generating: false,
   generationVersion: 0,
+  generationController: null,
   buildingProfile: false,
+  profileController: null,
   toastTimer: null,
   profileSaveQueue: Promise.resolve(),
 };
@@ -95,7 +101,15 @@ function clearDraftState() {
   state.feedbackNote = "";
 }
 
+function invalidateGeneration() {
+  state.generationVersion += 1;
+  state.generationController?.abort();
+  state.generationController = null;
+  if (state.generating) setGenerationBusy(false);
+}
+
 function setView(view) {
+  if (!state.privacyConsented && view !== "consent") return;
   if (view === "feedback" && !state.draft) return;
 
   for (const screen of elements.screens) {
@@ -262,9 +276,14 @@ async function loadContextForTab(tabId, context) {
 
   const previousThreadKey = state.context?.threadKey || "";
   const nextThreadKey = context?.isEmailOpen ? context.threadKey : "";
+  if (state.generating && previousThreadKey && previousThreadKey === nextThreadKey) {
+    state.context = context;
+    renderMessagePicker();
+    renderContextScope();
+    return;
+  }
   if (state.generating && previousThreadKey !== nextThreadKey) {
-    state.generationVersion += 1;
-    setGenerationBusy(false);
+    invalidateGeneration();
     setModelStatus();
   }
 
@@ -294,6 +313,8 @@ async function loadContextForTab(tabId, context) {
 }
 
 async function refreshActiveTab() {
+  if (!state.privacyConsented) return;
+  if (state.generating) invalidateGeneration();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   state.activeTabId = tab?.id || null;
   state.context = null;
@@ -329,6 +350,8 @@ async function createReply() {
   if (state.generating || !state.context || !state.profile) return;
 
   const generationVersion = ++state.generationVersion;
+  const generationController = new AbortController();
+  state.generationController = generationController;
   const targetTabId = state.activeTabId;
   const targetContext = getReplyContext(state.context, state.contextMode);
   const targetProfile = getProfileFromForm();
@@ -336,6 +359,8 @@ async function createReply() {
   setGenerationBusy(true);
   setInlineError(elements.generationError);
   elements.replyActionStatus.textContent = "";
+  clearDraftState();
+  elements.feedbackButton.disabled = true;
   elements.replySection.hidden = false;
   elements.replyOutput.textContent = "";
 
@@ -353,6 +378,7 @@ async function createReply() {
     const draft = await generateReply({
       context: targetContext,
       profile: targetProfile,
+      signal: generationController.signal,
       onDownload: needsModelDownload
         ? (progress) => {
             if (state.generationVersion === generationVersion) {
@@ -397,6 +423,7 @@ async function createReply() {
 
     setModelStatus();
   } catch (error) {
+    if (error?.name === "AbortError") return;
     if (
       state.generationVersion === generationVersion
       && state.activeTabId === targetTabId
@@ -409,6 +436,7 @@ async function createReply() {
     }
   } finally {
     if (state.generationVersion === generationVersion) {
+      state.generationController = null;
       setGenerationBusy(false);
     }
   }
@@ -428,8 +456,7 @@ async function cancelCurrentEmail() {
   if (!state.activeTabId || !state.context) return;
 
   const targetTabId = state.activeTabId;
-  state.generationVersion += 1;
-  setGenerationBusy(false);
+  invalidateGeneration();
 
   try {
     await chrome.tabs.sendMessage(targetTabId, { type: "YUYUTSU_FORGET_EMAIL_CONTEXT" });
@@ -501,7 +528,7 @@ async function changeContextMode() {
     }
   }
 
-  state.generationVersion += 1;
+  invalidateGeneration();
   state.contextMode = nextMode;
   clearDraftState();
   setInlineError(elements.generationError);
@@ -573,6 +600,8 @@ async function buildProfileFromSamples() {
   }
 
   state.buildingProfile = true;
+  const profileController = new AbortController();
+  state.profileController = profileController;
   elements.buildProfileButton.disabled = true;
   elements.buildProfileButton.textContent = "Analyzing your writing…";
   setInlineError(elements.profileError);
@@ -590,6 +619,7 @@ async function buildProfileFromSamples() {
 
     const profileText = await buildStyleProfile({
       writingSamples: samples,
+      signal: profileController.signal,
       onDownload: needsModelDownload
         ? (progress) => setModelStatus(`Downloading Chrome’s writing model… ${progress}%`, progress)
         : undefined,
@@ -603,10 +633,12 @@ async function buildProfileFromSamples() {
     setModelStatus();
     showToast("Writing profile created");
   } catch (error) {
+    if (error?.name === "AbortError") return;
     setModelStatus();
     setInlineError(elements.profileError, error.message || "Yuyutsu could not build the profile.");
   } finally {
     state.buildingProfile = false;
+    if (state.profileController === profileController) state.profileController = null;
     elements.buildProfileButton.disabled = false;
     elements.buildProfileButton.innerHTML = buildProfileButtonMarkup;
   }
@@ -639,17 +671,54 @@ async function saveFeedback(event) {
 }
 
 async function deleteLocalData() {
-  const confirmed = window.confirm("Delete your signature, writing samples, writing guide, feedback, reply style, and temporary drafts?");
+  const confirmed = window.confirm("Delete your signature, writing samples, writing guide, feedback, reply style, temporary drafts, and privacy choice?");
   if (!confirmed) return;
 
+  invalidateGeneration();
+  state.profileController?.abort();
+  state.profileController = null;
   await clearAllLocalData();
   state.profile = await getProfile();
+  state.privacyConsented = false;
+  document.body.classList.add("is-awaiting-consent");
+  if (state.activeTabId) {
+    chrome.tabs.sendMessage(state.activeTabId, {
+      type: "YUYUTSU_PRIVACY_CONSENT_UPDATED",
+      consented: false,
+    }).catch(() => {});
+  }
   state.contextMode = DEFAULT_CONTEXT_MODE;
   clearDraftState();
   renderProfile();
-  renderContext();
-  setView("main");
-  showToast("All Yuyutsu data deleted");
+  setView("consent");
+}
+
+async function acceptPrivacyDisclosure() {
+  elements.consentButton.disabled = true;
+  try {
+    await savePrivacyConsent();
+    state.privacyConsented = true;
+    document.body.classList.remove("is-awaiting-consent");
+    setView("main");
+
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id) {
+      await chrome.tabs.sendMessage(tab.id, {
+        type: "YUYUTSU_PRIVACY_CONSENT_UPDATED",
+        consented: true,
+      }).catch(() => {});
+    }
+
+    const availability = await getLocalAIAvailability();
+    if (availability === "unavailable") {
+      setModelStatus("Chrome’s local writing model is unavailable on this computer.");
+    }
+    await refreshActiveTab();
+  } catch {
+    showToast("Your privacy choice could not be saved.");
+  } finally {
+    elements.consentButton.disabled = false;
+  }
 }
 
 async function minimizePanel() {
@@ -671,6 +740,7 @@ function bindEvents() {
   }
 
   elements.generateButton.addEventListener("click", createReply);
+  elements.consentButton.addEventListener("click", acceptPrivacyDisclosure);
   elements.regenerateButton.addEventListener("click", createReply);
   elements.copyButton.addEventListener("click", copyReply);
   elements.cancelButton.addEventListener("click", cancelCurrentEmail);
@@ -714,8 +784,18 @@ function bindEvents() {
 
 async function initialize() {
   bindEvents();
-  state.profile = await getProfile();
+  [state.profile, state.privacyConsented] = await Promise.all([
+    getProfile(),
+    hasPrivacyConsent(),
+  ]);
   renderProfile();
+
+  if (!state.privacyConsented) {
+    document.body.classList.add("is-awaiting-consent");
+    setView("consent");
+    return;
+  }
+
   renderContext();
 
   const availability = await getLocalAIAvailability();
@@ -725,6 +805,11 @@ async function initialize() {
 
   await refreshActiveTab();
 }
+
+window.addEventListener("pagehide", () => {
+  state.generationController?.abort();
+  state.profileController?.abort();
+});
 
 initialize().catch((error) => {
   setModelStatus(error.message || "Yuyutsu could not start.");

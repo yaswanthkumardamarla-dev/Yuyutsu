@@ -7,12 +7,14 @@ No Gmail OAuth connection, external AI service, account, analytics, or backend i
 ## Features
 
 - Reads the subject, sender, and selected email from the active Gmail conversation.
+- Shows a first-run privacy disclosure and does not read Gmail content until the user explicitly agrees.
 - Provides a compact email picker for choosing Email 2, 3, or any other opened email in a Gmail thread.
 - Tracks clicks between opened emails as a shortcut and previews the selected email in the panel.
 - Defaults every reply to Selected email so unrelated expanded emails are excluded.
 - Loads Opened email history for the selected reply target plus all opened emails, up to five total, with an exact included-email status.
 - Keeps generated drafts and feedback separate when multiple Gmail tabs are open.
 - Generates replies with Chrome's on-device Prompt API.
+- Stops an in-progress local generation when the selected tab or email context changes.
 - Builds an editable style profile from user-provided writing samples.
 - Stores settings, samples, profile, and feedback only in Chrome local storage.
 - Provides colorful quick controls for relationship, tone, and length directly on the reply screen.
@@ -77,10 +79,11 @@ Yuyutsu has no runtime dependencies.
 
 ```bash
 npm run check
+npm test
 npm run package
 ```
 
-`npm run check` validates the manifest, required assets, JavaScript syntax, and the absence of external network calls. `npm run package` creates the Chrome Web Store ZIP in `dist/`.
+`npm test` runs the pure-function regression suite. `npm run check` validates the manifest, required assets, JavaScript syntax, content-script order, and the absence of external network calls. `npm run package` runs both gates and creates the Chrome Web Store ZIP in `dist/`.
 
 ## Privacy
 

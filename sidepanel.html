@@ -32,6 +32,31 @@
       </div>
 
       <main>
+        <section class="view consent-view" id="consent-view" data-screen="consent" hidden>
+          <div class="consent-hero">
+            <span class="consent-mark" aria-hidden="true">Y</span>
+            <span>
+              <p class="eyebrow">Private by design</p>
+              <h1>Draft replies without sending your email to a server</h1>
+            </span>
+          </div>
+
+          <div class="consent-card">
+            <h2>Before Yuyutsu reads Gmail</h2>
+            <p>When enabled, Yuyutsu reads the subject, sender, and opened email text in your active Gmail tab to create the reply you request.</p>
+            <ul>
+              <li>Email text is processed on this device with Chrome’s built-in AI.</li>
+              <li>Email text is not sent to Yuyutsu, the developer, or an external AI service.</li>
+              <li>Incoming email bodies are not saved. Your preferences and writing profile stay in Chrome storage, and temporary drafts last only for the browser session.</li>
+              <li>Yuyutsu never sends an email for you.</li>
+            </ul>
+          </div>
+
+          <p class="consent-agreement">By selecting <strong>Agree &amp; continue</strong>, you allow Yuyutsu to access and process this Gmail content for its reply-drafting feature.</p>
+          <button class="primary-button full-button" id="consent-button" type="button">Agree &amp; continue</button>
+          <a class="privacy-link" href="https://github.com/yaswanthkumardamarla-dev/Yuyutsu/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Read the full privacy policy</a>
+        </section>
+
         <section class="view" id="main-view" data-screen="main">
           <div class="empty-state" id="empty-state">
             <span class="empty-icon" aria-hidden="true">

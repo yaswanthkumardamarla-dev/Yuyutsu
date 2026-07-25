@@ -1,4 +1,6 @@
 (() => {
+  const PRIVACY_CONSENT_KEY = "yuyutsuPrivacyConsent";
+  const PRIVACY_CONSENT_VERSION = "2026-08-01";
   const SELECTORS = {
     subject: [
       "h2.hP",
@@ -19,6 +21,12 @@
       ".adn.ads",
       ".h7",
     ].join(", "),
+    preview: [
+      ".y2",
+      ".bog",
+      ".g3",
+      ".go",
+    ],
   };
 
   let lastFingerprint = "";
@@ -29,15 +37,25 @@
   let activeMessageContainer = null;
   let dismissedContextKey = "";
   let observer = null;
+  let observedTarget = null;
+  let observationCheckTimer = null;
   let contextInvalidated = false;
+  let privacyConsented = null;
+  const messageIdentityCache = new WeakMap();
 
   function stopStaleContext() {
     if (contextInvalidated) return;
     contextInvalidated = true;
     window.clearTimeout(mutationTimer);
     window.clearTimeout(interactionTimer);
+    window.clearInterval(observationCheckTimer);
     observer?.disconnect();
     document.removeEventListener("click", handleMessageInteraction, true);
+    try {
+      chrome.storage?.onChanged?.removeListener(handleStorageChange);
+    } catch {
+      // The extension APIs may already be detached after an unpacked reload.
+    }
     launcherHost?.remove();
     launcherHost = null;
     launcherButton = null;
@@ -129,7 +147,9 @@
 
   function findMessageContainer(element) {
     if (!(element instanceof Element)) return null;
-    return element.closest(SELECTORS.messageContainer);
+    const fullMessage = element.closest(".adn.ads");
+    if (fullMessage) return fullMessage;
+    return element.closest("[data-message-id]") || element.closest(".h7");
   }
 
   function collectUniqueElements(selectors) {
@@ -145,19 +165,59 @@
     return elements;
   }
 
+  function findMessageBody(container) {
+    if (!(container instanceof Element)) return null;
+    const selector = SELECTORS.body.join(", ");
+    const candidates = [
+      ...(container.matches(selector) ? [container] : []),
+      ...container.querySelectorAll(selector),
+    ];
+    return candidates.findLast((element) => normalizeText(element.innerText || element.textContent || "")) || null;
+  }
+
+  function findMessagePreview(container) {
+    const preview = findVisibleElement(container, SELECTORS.preview);
+    return normalizeText(preview?.textContent || "");
+  }
+
+  function collectMessageContainers() {
+    const seen = new Set();
+    const containers = [];
+
+    for (const candidate of document.querySelectorAll(SELECTORS.messageContainer)) {
+      const container = findMessageContainer(candidate) || candidate;
+      if (seen.has(container)) continue;
+      seen.add(container);
+      containers.push(container);
+    }
+
+    for (const body of collectUniqueElements(SELECTORS.body)) {
+      const container = findMessageContainer(body);
+      if (!container || seen.has(container)) continue;
+      seen.add(container);
+      containers.push(container);
+    }
+
+    return containers.sort((left, right) => {
+      if (left === right) return 0;
+      return left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+  }
+
   function collectVisibleMessages() {
     const messages = [];
     const seenIdentities = new Set();
 
-    for (const element of collectUniqueElements(SELECTORS.body)) {
-      if (!isVisible(element)) continue;
-      const text = normalizeText(element.innerText || element.textContent || "").slice(0, 8_000);
-      if (!text) continue;
+    for (const container of collectMessageContainers()) {
+      const element = findMessageBody(container);
+      const text = normalizeText(element?.innerText || element?.textContent || "").slice(0, 8_000);
+      const fallbackPreview = findMessagePreview(container);
+      if (!text && !fallbackPreview) continue;
       const message = {
         element,
-        container: findMessageContainer(element),
+        container,
         text,
-        preview: text.slice(0, 120),
+        preview: (text || fallbackPreview).slice(0, 120),
       };
       const sender = getSenderForMessage(message);
       message.identity = getMessageIdentity(message, sender);
@@ -180,6 +240,7 @@
       const interactedMessage = messages.findLast(({ element, container }) => (
         container === activeMessageContainer
         || activeMessageContainer.contains?.(element)
+        || container?.contains?.(activeMessageContainer)
       ));
       if (interactedMessage) return interactedMessage;
     }
@@ -190,6 +251,7 @@
   function getSenderForMessage(message) {
     const senderElement = message?.container
       ? findVisibleElement(message.container, SELECTORS.sender)
+        || SELECTORS.sender.map((selector) => message.container.querySelector(selector)).find(Boolean)
       : null;
     const fallbackSender = senderElement || findVisibleElement(document, SELECTORS.sender);
 
@@ -209,20 +271,22 @@
     );
 
     if (declaredId) return `id:${declaredId}`;
+    if (container && messageIdentityCache.has(container)) {
+      return messageIdentityCache.get(container);
+    }
     const identityText = message?.text || message?.preview || "";
-    return "hash:" + hashText(sender.senderEmail + "|" + sender.senderName + "|" + identityText.slice(0, 600));
+    const identity = "hash:" + hashText(sender.senderEmail + "|" + sender.senderName + "|" + identityText.slice(0, 600));
+    if (container) messageIdentityCache.set(container, identity);
+    return identity;
   }
 
   function getConversationEntries(messages, activeMessage) {
     if (!activeMessage) return [];
     const activeIndex = messages.indexOf(activeMessage);
     if (activeIndex < 0) return [];
-    const windowSize = Math.min(5, messages.length);
-    const maximumStart = Math.max(0, messages.length - windowSize);
-    const windowStart = Math.max(0, Math.min(activeIndex - 2, maximumStart));
-    return messages
-      .slice(windowStart, windowStart + windowSize)
-      .map((message, offset) => ({ message, index: windowStart + offset }));
+    const indexes = globalThis.YuyutsuGmailContext
+      ?.getConversationWindowIndexes(messages.length, activeIndex, 5) || [];
+    return indexes.map((index) => ({ message: messages[index], index }));
   }
 
   function buildConversationContext(messages, activeMessage) {
@@ -296,6 +360,47 @@
     };
   }
 
+  function createUnavailableContext({ consentRequired = false, dismissed = false } = {}) {
+    return {
+      isEmailOpen: false,
+      consentRequired,
+      dismissed,
+      subject: "",
+      senderName: "",
+      senderEmail: "",
+      body: "",
+      selectedBody: "",
+      conversationBody: "",
+      conversationEmailNumbers: [],
+      selectedMessageIdentity: "",
+      selectedMessageNumber: 0,
+      messageCount: 0,
+      messageChoices: [],
+      threadKey: "",
+      gmailThreadKey: `${location.pathname}${location.hash}`,
+      capturedAt: Date.now(),
+    };
+  }
+
+  async function hasPrivacyConsent({ refresh = false } = {}) {
+    if (!refresh && typeof privacyConsented === "boolean") return privacyConsented;
+    try {
+      const result = await chrome.storage.local.get(PRIVACY_CONSENT_KEY);
+      privacyConsented = result[PRIVACY_CONSENT_KEY]?.version === PRIVACY_CONSENT_VERSION;
+    } catch {
+      privacyConsented = false;
+    }
+    return privacyConsented;
+  }
+
+  function handleStorageChange(changes, areaName) {
+    if (areaName !== "local" || !changes[PRIVACY_CONSENT_KEY]) return;
+    privacyConsented = changes[PRIVACY_CONSENT_KEY].newValue?.version === PRIVACY_CONSENT_VERSION;
+    dismissedContextKey = "";
+    lastFingerprint = "";
+    if (privacyConsented) publishContext(true);
+  }
+
   function getContextForPanel() {
     const context = extractEmailContext();
 
@@ -305,29 +410,16 @@
 
     if (dismissedContextKey && context.threadKey === dismissedContextKey) {
       return {
-        isEmailOpen: false,
-        dismissed: true,
-        subject: "",
-        senderName: "",
-        senderEmail: "",
-        body: "",
-        selectedBody: "",
-        conversationBody: "",
-        conversationEmailNumbers: [],
-        selectedMessageIdentity: "",
-        selectedMessageNumber: 0,
-        messageCount: 0,
-        messageChoices: [],
+        ...createUnavailableContext({ dismissed: true }),
         threadKey: context.threadKey,
         gmailThreadKey: context.gmailThreadKey,
-        capturedAt: Date.now(),
       };
     }
 
     return context;
   }
 
-  function publishContext(force = false) {
+  async function publishContext(force = false) {
     if (contextInvalidated) return;
 
     try {
@@ -339,6 +431,9 @@
       stopStaleContext();
       return;
     }
+
+    if (!await hasPrivacyConsent()) return;
+    if (contextInvalidated) return;
 
     const context = getContextForPanel();
     const fingerprint = JSON.stringify([
@@ -380,7 +475,8 @@
 
   async function selectMessageByIdentity(identity) {
     let messages = collectVisibleMessages();
-    let selectedMessage = messages.find((message) => message.identity === identity);
+    const selectedIndex = messages.findIndex((message) => message.identity === identity);
+    let selectedMessage = messages[selectedIndex];
     if (!selectedMessage) return null;
 
     activeMessageContainer = selectedMessage.container;
@@ -388,7 +484,8 @@
       expandMessage(selectedMessage);
       await waitForGmail();
       messages = collectVisibleMessages();
-      selectedMessage = messages.find((message) => message.identity === identity);
+      selectedMessage = messages.find((message) => message.identity === identity)
+        || messages[selectedIndex];
       if (!selectedMessage?.text) return null;
       activeMessageContainer = selectedMessage.container;
     }
@@ -402,6 +499,7 @@
     let messages = collectVisibleMessages();
     let selectedIndex = messages.findIndex((message) => message.identity === identity);
     if (selectedIndex < 0) return { context: null, missingNumbers: [] };
+    const originalSelectedIndex = selectedIndex;
 
     activeMessageContainer = messages[selectedIndex].container;
     const requiredMessages = getConversationEntries(messages, messages[selectedIndex])
@@ -413,6 +511,9 @@
 
     messages = collectVisibleMessages();
     selectedIndex = messages.findIndex((message) => message.identity === identity);
+    if (selectedIndex < 0 && messages[originalSelectedIndex]) {
+      selectedIndex = originalSelectedIndex;
+    }
     if (selectedIndex < 0) return { context: null, missingNumbers: [] };
     activeMessageContainer = messages[selectedIndex].container;
     const missingNumbers = getConversationEntries(messages, messages[selectedIndex])
@@ -528,8 +629,14 @@
       }
 
       if (message?.type === "YUYUTSU_GET_EMAIL_CONTEXT") {
-        sendResponse({ context: getContextForPanel() });
-        return false;
+        hasPrivacyConsent().then((consented) => {
+          sendResponse({
+            context: consented
+              ? getContextForPanel()
+              : createUnavailableContext({ consentRequired: true }),
+          });
+        });
+        return true;
       }
 
       if (message?.type === "YUYUTSU_FORGET_EMAIL_CONTEXT") {
@@ -547,6 +654,17 @@
         dismissedContextKey = "";
         lastFingerprint = "";
         sendResponse({ ok: true, context: getContextForPanel() });
+        return false;
+      }
+
+      if (message?.type === "YUYUTSU_PRIVACY_CONSENT_UPDATED") {
+        privacyConsented = Boolean(message.consented);
+        dismissedContextKey = "";
+        lastFingerprint = "";
+        if (privacyConsented) {
+          publishContext(true);
+        }
+        sendResponse({ ok: true });
         return false;
       }
 
@@ -573,32 +691,26 @@
   }
 
   document.addEventListener("click", handleMessageInteraction, true);
+  chrome.storage.onChanged.addListener(handleStorageChange);
 
   observer = new MutationObserver(() => {
     window.clearTimeout(mutationTimer);
     mutationTimer = window.setTimeout(() => publishContext(false), 450);
   });
 
-  // Prefer Gmail's main conversation region so we ignore churn from the rest of
-  // the app. Fall back to the document root and re-scope once Gmail mounts it.
-  function startObserving() {
+  // Prefer Gmail's main conversation region so we ignore churn elsewhere. A
+  // lightweight periodic check reconnects the observer if Gmail replaces that
+  // region during its single-page navigation lifecycle.
+  function ensureObservationTarget() {
     const target = document.querySelector("[role='main']") || document.documentElement;
+    if (target === observedTarget) return;
+    observer.disconnect();
     observer.observe(target, { childList: true, subtree: true });
-    return target;
+    observedTarget = target;
   }
 
-  if (startObserving() === document.documentElement) {
-    const rescopeTimer = window.setInterval(() => {
-      const main = document.querySelector("[role='main']");
-      if (!main || contextInvalidated) {
-        if (contextInvalidated) window.clearInterval(rescopeTimer);
-        return;
-      }
-      observer.disconnect();
-      observer.observe(main, { childList: true, subtree: true });
-      window.clearInterval(rescopeTimer);
-    }, 1_000);
-  }
+  ensureObservationTarget();
+  observationCheckTimer = window.setInterval(ensureObservationTarget, 2_000);
 
   createLauncher();
   publishContext(true);
