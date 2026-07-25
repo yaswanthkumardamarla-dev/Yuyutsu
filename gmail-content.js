@@ -92,9 +92,13 @@
 
   function isVisible(element) {
     if (!(element instanceof HTMLElement)) return false;
-    const style = window.getComputedStyle(element);
+    // Cheap geometry check first: collapsed nodes never reach the expensive
+    // getComputedStyle call, which matters on Gmail's large, busy DOM.
+    if (element.getClientRects().length === 0) return false;
     const rect = element.getBoundingClientRect();
-    return style.display !== "none" && style.visibility !== "hidden" && rect.width > 0 && rect.height > 0;
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const style = window.getComputedStyle(element);
+    return style.display !== "none" && style.visibility !== "hidden";
   }
 
   function normalizeText(value = "") {
@@ -575,11 +579,26 @@
     mutationTimer = window.setTimeout(() => publishContext(false), 450);
   });
 
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
+  // Prefer Gmail's main conversation region so we ignore churn from the rest of
+  // the app. Fall back to the document root and re-scope once Gmail mounts it.
+  function startObserving() {
+    const target = document.querySelector("[role='main']") || document.documentElement;
+    observer.observe(target, { childList: true, subtree: true });
+    return target;
+  }
+
+  if (startObserving() === document.documentElement) {
+    const rescopeTimer = window.setInterval(() => {
+      const main = document.querySelector("[role='main']");
+      if (!main || contextInvalidated) {
+        if (contextInvalidated) window.clearInterval(rescopeTimer);
+        return;
+      }
+      observer.disconnect();
+      observer.observe(main, { childList: true, subtree: true });
+      window.clearInterval(rescopeTimer);
+    }, 1_000);
+  }
 
   createLauncher();
   publishContext(true);

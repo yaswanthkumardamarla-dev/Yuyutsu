@@ -16,8 +16,6 @@ zip -q -r "$output_file" \
   gmail-content.js \
   sidepanel.html \
   sidepanel.css \
-  signature.css \
-  ui-polish.css \
   sidepanel.js \
   prompt-engine.js \
   storage.js \

@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const manifestPath = resolve(root, "manifest.json");
 const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+const pkg = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
 
 const requiredFiles = [
   "manifest.json",
@@ -12,8 +13,6 @@ const requiredFiles = [
   "gmail-content.js",
   "sidepanel.html",
   "sidepanel.css",
-  "signature.css",
-  "ui-polish.css",
   "sidepanel.js",
   "prompt-engine.js",
   "storage.js",
@@ -37,6 +36,14 @@ const errors = [];
 
 if (manifest.manifest_version !== 3) errors.push("manifest_version must be 3");
 if (Number(manifest.minimum_chrome_version) < 141) errors.push("minimum_chrome_version must support sidePanel.close");
+if (manifest.version !== pkg.version) {
+  errors.push(`Version mismatch: manifest.json is ${manifest.version} but package.json is ${pkg.version}`);
+}
+
+const contentSecurityPolicy = manifest.content_security_policy?.extension_pages || "";
+if (!/script-src 'self'/.test(contentSecurityPolicy)) {
+  errors.push("content_security_policy.extension_pages must pin script-src to 'self'");
+}
 
 const allowedPermissions = new Set(["sidePanel", "storage"]);
 for (const permission of manifest.permissions || []) {

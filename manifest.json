@@ -1,9 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Yuyutsu",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "A private, on-device Gmail assistant that drafts replies in your writing style.",
   "minimum_chrome_version": "141",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self'"
+  },
   "permissions": [
     "sidePanel",
     "storage"

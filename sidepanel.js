@@ -56,7 +56,6 @@ const elements = {
   styleOptionButtons: [...document.querySelectorAll("[data-style-key][data-style-value]")],
   signatureEnabled: document.querySelector("#signature-enabled"),
   signatureContent: document.querySelector("#signature-content"),
-  signaturePreview: document.querySelector("#signature-preview"),
   writingSamples: document.querySelector("#writing-samples"),
   styleProfile: document.querySelector("#style-profile"),
   buildProfileButton: document.querySelector("#build-profile-button"),
@@ -69,6 +68,10 @@ const elements = {
   modelProgressBar: document.querySelector("#model-progress-bar"),
   toast: document.querySelector("#toast"),
 };
+
+// Captured once so the "Analyze my writing" button can be restored after a run
+// without duplicating its icon markup here (which would drift from the HTML).
+const buildProfileButtonMarkup = elements.buildProfileButton.innerHTML;
 
 const state = {
   activeTabId: null,
@@ -85,6 +88,12 @@ const state = {
   toastTimer: null,
   profileSaveQueue: Promise.resolve(),
 };
+
+function clearDraftState() {
+  state.draft = "";
+  state.rating = null;
+  state.feedbackNote = "";
+}
 
 function setView(view) {
   if (view === "feedback" && !state.draft) return;
@@ -205,12 +214,6 @@ function renderDraft() {
   }
 }
 
-function renderSignaturePreview() {
-  const signature = elements.signatureContent.value.trim();
-  elements.signaturePreview.textContent = signature || "Your signature preview will appear here.";
-  elements.signaturePreview.classList.toggle("is-empty", !signature);
-}
-
 function renderReplyStyle() {
   const settings = state.profile?.settings || {};
   for (const button of elements.styleOptionButtons) {
@@ -228,7 +231,6 @@ function renderProfile() {
   elements.signatureContent.value = profile.signature?.content || "";
   elements.writingSamples.value = profile.writingSamples || "";
   elements.styleProfile.value = profile.styleProfile || "";
-  renderSignaturePreview();
 }
 
 function getProfileFromForm() {
@@ -269,9 +271,7 @@ async function loadContextForTab(tabId, context) {
   state.context = context?.isEmailOpen ? context : null;
   state.dismissed = Boolean(context?.dismissed);
   state.contextMode = DEFAULT_CONTEXT_MODE;
-  state.draft = "";
-  state.rating = null;
-  state.feedbackNote = "";
+  clearDraftState();
 
   if (state.context) {
     const stored = await getTabState(tabId);
@@ -299,9 +299,7 @@ async function refreshActiveTab() {
   state.context = null;
   state.dismissed = false;
   state.contextMode = DEFAULT_CONTEXT_MODE;
-  state.draft = "";
-  state.rating = null;
-  state.feedbackNote = "";
+  clearDraftState();
   renderContext();
 
   if (!tab?.id) return;
@@ -445,9 +443,7 @@ async function cancelCurrentEmail() {
   state.context = null;
   state.dismissed = true;
   state.contextMode = DEFAULT_CONTEXT_MODE;
-  state.draft = "";
-  state.rating = null;
-  state.feedbackNote = "";
+  clearDraftState();
   setInlineError(elements.generationError);
   setModelStatus();
   setView("main");
@@ -507,9 +503,7 @@ async function changeContextMode() {
 
   state.generationVersion += 1;
   state.contextMode = nextMode;
-  state.draft = "";
-  state.rating = null;
-  state.feedbackNote = "";
+  clearDraftState();
   setInlineError(elements.generationError);
   elements.replyActionStatus.textContent = "";
   setView("main");
@@ -614,10 +608,7 @@ async function buildProfileFromSamples() {
   } finally {
     state.buildingProfile = false;
     elements.buildProfileButton.disabled = false;
-    elements.buildProfileButton.innerHTML = `
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.2 3.8L17 8l-3.8 1.2L12 13l-1.2-3.8L7 8l3.8-1.2zM6 14l.8 2.2L9 17l-2.2.8L6 20l-.8-2.2L3 17l2.2-.8z"/></svg>
-      Analyze my writing
-    `;
+    elements.buildProfileButton.innerHTML = buildProfileButtonMarkup;
   }
 }
 
@@ -654,9 +645,7 @@ async function deleteLocalData() {
   await clearAllLocalData();
   state.profile = await getProfile();
   state.contextMode = DEFAULT_CONTEXT_MODE;
-  state.draft = "";
-  state.rating = null;
-  state.feedbackNote = "";
+  clearDraftState();
   renderProfile();
   renderContext();
   setView("main");
@@ -691,7 +680,6 @@ function bindEvents() {
   elements.feedbackForm.addEventListener("submit", saveFeedback);
   elements.clearDataButton.addEventListener("click", deleteLocalData);
   elements.minimizeButton.addEventListener("click", minimizePanel);
-  elements.signatureContent.addEventListener("input", renderSignaturePreview);
   elements.messagePicker.addEventListener("change", selectMessage);
   elements.contextMode.addEventListener("change", changeContextMode);
 
